@@ -92,7 +92,8 @@ function render(){
   if(!S)return;
   const el=document.getElementById('app');
   if(!el)return;
-  const f={today:viewToday,leads:viewLeads,team:viewTeam,reports:viewReports,more:viewMore}[UI.tab]||viewToday;
+  let f={today:viewToday,leads:viewLeads,team:viewTeam,reports:viewReports,more:viewMore}[UI.tab]||viewToday;
+  if(UI.tab==='team'&&UI.member)f=viewMember;
   el.innerHTML=f();
 }
 
@@ -169,14 +170,14 @@ function viewLeads(){
     ?(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')
     :(a,b)=>String(b.lastActionAt||b.updatedAt||b.createdAt||'').localeCompare(String(a.lastActionAt||a.updatedAt||a.createdAt||'')));
   const chips=[['all','الكل',myLeadSet().length]].concat(STAGES.map(s=>[s.k,s.n,counts[s.k]||0]));
-  const owners=isBoss()?`<select data-act="ownfilter" style="max-width:180px">
+  const owners=isBoss()?`<select id="ownfilter" style="max-width:180px">
       <option value="all">كل الفريق</option>
       <option value="${esc(m.id)}" ${UI.own===m.id?'selected':''}>بتاعي أنا</option>
       ${users().filter(u=>u.id!==m.id).map(u=>`<option value="${esc(u.id)}" ${UI.own===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}
     </select>`:'';
   return `
   <div class="card" style="padding:10px">
-    <div class="row"><input id="lq" placeholder="ابحث بالاسم أو الرقم أو المشروع…" value="${esc(UI.q)}" data-act="leadsearch" style="flex:1;min-width:160px">
+    <div class="row"><input id="lq" placeholder="ابحث بالاسم أو الرقم أو المشروع…" value="${esc(UI.q)}" style="flex:1;min-width:160px">
     <button class="b sm" data-act="sorttoggle">${UI.sort==='last'?'⇅ آخر إجراء':'⇅ الاسم'}</button></div>
     <div class="row" style="margin-top:8px">${owners}
       ${isBoss()?`<button class="b sm" data-act="assign">👥 توزيع ليدز</button>`:''}
