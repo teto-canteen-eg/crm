@@ -12,11 +12,11 @@
 <nav id="nav"></nav>
 <div id="modal"></div>
 <div id="toast"></div>
-<script src="core.js?v=4"></script>
-<script src="views.js?v=4"></script>
-<script src="views2.js?v=4"></script>
-<script src="work.js?v=4"></script>
-<script src="actions.js?v=4"></script>
+<script>
+(function(){var v=Date.now();
+['core.js','views.js','views2.js','work.js','actions.js'].forEach(function(f){document.write('<script src="'+f+'?v='+v+'"><\/script>')});
+})();
+</script>
 <script>boot();</script>
 </body>
 </html>
