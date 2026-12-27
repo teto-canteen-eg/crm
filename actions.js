@@ -108,13 +108,13 @@ async function saveUser(id){
   if(S.users.some(u=>u.id!==id&&String(u.user||'').toLowerCase()===user)){toast('اسم المستخدم مستخدم بالفعل');return}
   if(id){
     const u=userById(id);if(!u)return;
-    u.name=name;u.user=user;u.role=role;u.leaderId=leader||null;u.phone=phone;u.updatedAt=nowISO();
+    u.name=name;u.user=user;u.role=role;u.leaderId=leader||null;u.phone=phone;u.target=Number(v('um_target')||0);u.updatedAt=nowISO();
     if(pass){if(pass.length<6){toast('كلمة السر ٦ حروف على الأقل');return}const salt=randKey(12);u.pass={salt,hash:await hashPass(pass,salt)}}
     logAdd('user','عدّل بيانات '+name);
   }else{
     if(!pass||pass.length<6){toast('كلمة السر ٦ حروف على الأقل');return}
     const salt=randKey(12);
-    S.users.push({id:uid('u'),name,user,pass:{salt,hash:await hashPass(pass,salt)},role,leaderId:leader||null,phone,createdAt:nowISO(),active:true});
+    S.users.push({id:uid('u'),name,user,pass:{salt,hash:await hashPass(pass,salt)},role,leaderId:leader||null,phone,target:Number(v('um_target')||0),createdAt:nowISO(),active:true});
     logAdd('user','ضاف يوزر '+name+' ('+ROLES[role]+')');
   }
   save();closeModal();render();toast('اتحفظ');
@@ -220,6 +220,29 @@ document.addEventListener('click',async e=>{
   if(t.tagName==='A'&&t.getAttribute('href')&&t.getAttribute('href').startsWith('http'))return;
   switch(act){
     case 'tab':UI.tab=t.dataset.tab;UI.member=null;renderApp();break;
+    case 'work':UI.work=t.dataset.w;render();break;
+    case 'rep':UI.rep=t.dataset.r;UI.member=null;render();break;
+    case 'newtask':taskModal(t.dataset.lead||null);break;
+    case 'savetask':saveTask();break;
+    case 'toggletask':taskDone(t.dataset.id);break;
+    case 'deltask':delTask(t.dataset.id);break;
+    case 'newviewing':viewingModal(t.dataset.lead||null);break;
+    case 'saveviewing':saveViewing();break;
+    case 'viewingst':setViewing(t.dataset.id,t.dataset.st);break;
+    case 'newdeal':dealModal(t.dataset.lead||null);break;
+    case 'savedeal':saveDeal();break;
+    case 'dealst':setDealStatus(t.dataset.id,t.dataset.st);break;
+    case 'newunit':unitModal(null);break;
+    case 'editunit':unitModal(t.dataset.id);break;
+    case 'saveunit':saveUnit(t.dataset.id||null);break;
+    case 'delunit':delUnit(t.dataset.id);break;
+    case 'newtpl':tplModal(null);break;
+    case 'edittpl':tplModal(t.dataset.id);break;
+    case 'savetpl':saveTpl(t.dataset.id||null);break;
+    case 'deltpl':delTpl(t.dataset.id);break;
+    case 'watpl':{const l2=S.leads.find(x=>x.id===t.dataset.id);if(!l2)break;const sel=document.getElementById('lm_tpl');const tpl=((S.settings&&S.settings.templates)||[]).find(x=>x.id===(sel&&sel.value))||((S.settings&&S.settings.templates)||[])[0];const wa2=waPhone(l2.phone);if(!wa2){toast('مفيش رقم');break}window.open('https://wa.me/'+wa2+'?text='+encodeURIComponent(fillTpl(tpl,l2)),'_blank');break}
+    case 'openmember':UI.member=t.dataset.id;UI.period='7';UI.rep='team';render();break;
+    case 'backteam':UI.member=null;UI.rep='team';render();break;
     case 'stagefilter':UI.st=t.dataset.st;render();break;
     case 'sorttoggle':UI.sort=UI.sort==='last'?'name':'last';render();break;
     case 'period':UI.period=t.dataset.p;render();break;
@@ -246,8 +269,6 @@ document.addEventListener('click',async e=>{
     case 'assign':assignModal();break;
     case 'astoggle':{const on=t.classList.toggle('on');t.dataset.on=on?'1':'0';break}
     case 'doassign':doAssign();break;
-    case 'openmember':UI.member=t.dataset.id;UI.period='7';render();break;
-    case 'backteam':UI.member=null;render();break;
     case 'copy':{try{await navigator.clipboard.writeText(t.dataset.txt);toast('اتنسخ')}catch(err){toast('انسخه يدوي من المربع')}break}
     case 'share':{const txt=t.dataset.txt;if(navigator.share){navigator.share({title:'لينك الشركة',text:txt}).catch(()=>{})}else{try{await navigator.clipboard.writeText(txt);toast('اتنسخ — ابعته للفريق')}catch(err){toast('انسخه يدوي')}}break}
     case 'syncnow':syncNow(true);toast('بيزامن…');break;

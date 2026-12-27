@@ -73,10 +73,7 @@ function renderLogin(msg){
 function renderApp(){
   const m=me();
   if(!m){renderLogin();return}
-  const tabs=[['today','📅','النهارده'],['leads','👥','الليدز']];
-  if(m.role!=='broker')tabs.push(['team','🧑‍💼','الفريق']);
-  tabs.push(['reports','📊',m.role==='broker'?'تقريري':'التقارير']);
-  tabs.push(['more','⚙️','المزيد']);
+  const tabs=[['today','📅','النهارده'],['leads','👥','الليدز'],['work','🗂','شغلي'],['reports','📊',m.role==='broker'?'تقريري':'التقارير'],['more','⚙️','المزيد']];
   if(!tabs.some(t=>t[0]===UI.tab))UI.tab='today';
   document.getElementById('hd').innerHTML=`
     <div style="min-width:0">
@@ -92,8 +89,8 @@ function render(){
   if(!S)return;
   const el=document.getElementById('app');
   if(!el)return;
-  let f={today:viewToday,leads:viewLeads,team:viewTeam,reports:viewReports,more:viewMore}[UI.tab]||viewToday;
-  if(UI.tab==='team'&&UI.member)f=viewMember;
+  let f={today:viewToday,leads:viewLeads,work:viewWork,team:viewTeam,reports:viewReports,more:viewMore}[UI.tab]||viewToday;
+  if(UI.tab==='reports'&&UI.member)f=viewMember;
   el.innerHTML=f();
 }
 
@@ -127,6 +124,10 @@ function viewToday(){
   </div>
   <h2>📞 متابعات النهارده والمتأخرة</h2>
   ${due.length?due.slice(0,40).map(l=>leadCard(l,true)).join(''):'<div class="card empty">مفيش متابعات مستحقة 👌</div>'}
+  <h2>✅ مهامي النهارده</h2>
+  ${todayTasks()}
+  <h2>📍 معاينات قريبة</h2>
+  ${upcomingViewings()}
   <h2>🕒 ${m.role==='broker'?'آخر نشاطي':'نشاط الفريق'}</h2>
   <div class="card">${feedHTML}</div>`;
 }
@@ -147,6 +148,7 @@ function leadCard(l,showOwner){
     </div>
     ${l.comment?`<div class="cm">${esc(l.comment).slice(0,140)}</div>`:''}
     <div class="meta">
+      ${quickBtns(l)}
       ${l.project?`<span>🏗 ${esc(l.project)}</span>`:''}
       ${showOwner&&ow?`<span>👤 ${esc(ow.name)}</span>`:''}
       ${l.lastActionAt?`<span>آخر إجراء ${fmtD(l.lastActionAt)}</span>`:''}
@@ -187,4 +189,32 @@ function viewLeads(){
   <div class="chips" style="margin-bottom:10px">${chips.map(c=>`<button class="chip ${UI.st===c[0]?'on':''}" data-act="stagefilter" data-st="${c[0]}">${esc(c[1])}<span class="c">${nf(c[2])}</span></button>`).join('')}</div>
   ${list.length?list.slice(0,300).map(l=>leadCard(l,true)).join(''):'<div class="card empty">مفيش ليدز مطابقة. ضيف ليد جديد أو استورد من إكسل.</div>'}
   ${list.length>300?'<div class="mut" style="text-align:center;font-size:12px">بيظهر أول 300 — استخدم البحث للتصفية.</div>':''}`;
+}
+
+
+/* ---------- بلوكات النهارده ---------- */
+function todayTasks(){
+  const t=dayISO();
+  const list=S.tasks.filter(x=>x.userId===ME&&!x.done&&x.due&&x.due<=t).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
+  if(!list.length)return '<div class="card empty">مفيش مهام مستحقة 👌</div>';
+  return '<div class="card">'+list.map(x=>{
+    const l=x.leadId?S.leads.find(y=>y.id===x.leadId):null;
+    return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)">
+      <button class="chk" style="width:24px;height:24px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--mut);cursor:pointer" data-act="toggletask" data-id="${esc(x.id)}"></button>
+      <div style="flex:1"><div style="font-size:13.5px">${esc(x.title)}</div>
+      <div class="mut" style="font-size:11.5px"><span class="${x.due<t?'late':''}">${fmtD(x.due)}</span> ${x.time?esc(x.time):''} ${l?'· '+esc(leadTitle(l)):''}</div></div>
+      ${l?quickBtns(l):''}
+    </div>`}).join('')+'</div>';
+}
+function upcomingViewings(){
+  const now=new Date().toISOString().slice(0,16);
+  const list=S.viewings.filter(v=>v.userId===ME&&v.status==='scheduled').sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(0,5);
+  if(!list.length)return '<div class="card empty">مفيش معاينات محددة.</div>';
+  return '<div class="card">'+list.map(v2=>{
+    const l=S.leads.find(x=>x.id===v2.leadId);
+    return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)">
+      <div style="flex:1"><div style="font-size:13.5px">${esc(l?leadTitle(l):'—')}</div>
+      <div class="mut" style="font-size:11.5px">🗓 ${esc(String(v2.at||'').replace('T',' '))} ${v2.place?'· '+esc(v2.place):''}</div></div>
+      ${l?quickBtns(l):''}
+    </div>`}).join('')+'</div>';
 }

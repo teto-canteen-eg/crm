@@ -25,6 +25,7 @@ function viewTeam(){
         <div class="name">${esc(u.name)} ${id===m.id?'<span class="pill">أنا</span>':''}</div>
         <div class="mut" style="font-size:12px">${ROLES[u.role]} · ${nf(s.calls)} مكالمة (٧ أيام) · ${nf(s.leads)} ليد</div>
         <div class="mut" style="font-size:11.5px;margin-top:3px">${s.last?'آخر نشاط '+fmtDT(s.last):'مفيش نشاط'}</div>
+        ${u.target?`<div class="bar" style="margin-top:5px"><i style="width:${Math.min(100,Math.round(monthSales(id)/u.target*100))}%"></i></div><div class="mut" style="font-size:10.5px">${money(monthSales(id))} من ${money(u.target)} تارجت الشهر</div>`:''}
       </div>
       <div style="text-align:center">
         <div style="color:var(--gold);font-weight:700">${nf(today)}</div>
@@ -82,6 +83,7 @@ function viewMember(){
 
 function viewReports(){
   const m=me();
+  if(isBoss()&&UI.rep==='team')return viewTeam();
   const p=UI.period||'7';
   const days=p==='today'?1:Number(p);
   const since=Date.now()-days*864e5;
@@ -97,6 +99,7 @@ function viewReports(){
   const max=Math.max(1,...Object.values(st));
   const funnel=STAGES.map(s=>{const n=st[s.k]||0;return `<div style="margin-bottom:7px"><div class="row sp" style="font-size:12.5px"><span>${esc(s.n)}</span><b>${nf(n)}</b></div><div class="bar"><i style="width:${Math.round(n/max*100)}%;background:${s.c}"></i></div></div>`}).join('');
   return `
+  ${isBoss()?`<div class="chips" style="margin-bottom:8px"><button class="chip ${UI.rep!=='team'?'on':''}" data-act="rep" data-r="sum">ملخص</button><button class="chip ${UI.rep==='team'?'on':''}" data-act="rep" data-r="team">الفريق</button></div>`:''}
   <div class="chips" style="margin-bottom:10px">${[['today','النهارده'],['7','٧ أيام'],['30','٣٠ يوم']].map(x=>`<button class="chip ${UI.period===x[0]?'on':''}" data-act="period" data-p="${x[0]}">${x[1]}</button>`).join('')}</div>
   <div class="grid">
     <div class="stat"><b>${nf(cs.length)}</b><span>مكالمات</span></div>
@@ -131,6 +134,11 @@ function viewMore(){
   </div>
   ${m.role==='owner'?`<h2>👥 يوزرات الشركة</h2><div class="card">${us}<div class="row" style="margin-top:8px"><button class="b gold" data-act="adduser">+ إضافة يوزر</button></div></div>`:''}
   ${isBoss()?`<h2>📥 الليدز</h2><div class="card"><div class="row"><button class="b" data-act="import">⬇️ استيراد من إكسل/CSV</button><button class="b" data-act="assign">👥 توزيع ليدز</button></div></div>`:''}
+  <h2>💬 قوالب الواتساب</h2>
+  <div class="card">
+    ${((S.settings&&S.settings.templates)||[]).map(t=>`<div class="kv"><div><b>${esc(t.name)}</b><div class="mut" style="font-size:11.5px;white-space:pre-wrap">${esc(t.text).slice(0,90)}…</div></div>${isBoss()?`<button class="b sm" data-act="edittpl" data-id="${esc(t.id)}">تعديل</button>`:''}</div>`).join('')}
+    ${isBoss()?'<div class="row" style="margin-top:8px"><button class="b" data-act="newtpl">+ قالب جديد</button></div>':'<div class="mut" style="font-size:11.5px;margin-top:6px">التعديل متاح للمالك والتيم ليدر.</div>'}
+  </div>
   <h2>⚙️ الجهاز</h2>
   <div class="card">
     <div class="kv"><span>الحساب</span><b>${esc(m.name)} — ${ROLES[m.role]}</b></div>
@@ -153,11 +161,19 @@ function leadModal(id){
   openModal(`
   <div class="row sp"><div class="name" style="font-size:17px">${esc(leadTitle(l))}</div><button class="b sm gh" data-act="closemodal">✕</button></div>
   <div class="ph" style="direction:ltr;text-align:right;color:var(--blue);margin:4px 0 10px">${esc(l.phone||'')}</div>
-  <div class="row" style="margin-bottom:8px">
-    ${l.phone?`<a class="b sm" href="tel:${esc(l.phone)}">📞 اتصال</a>`:''}
-    ${wa?`<a class="b sm" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}
+  <div class="row" style="margin-bottom:6px">
+    ${l.phone?`<a class="b sm gold" href="tel:${esc(l.phone)}" onclick="event.stopPropagation()">📞 اتصال</a>`:''}
+    ${wa?`<a class="b sm ok" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(waText(l))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">💬 واتساب</a>`:''}
     <span class="badge" style="color:${stg(l.stage).c};border-color:${stg(l.stage).c}55">${esc(stg(l.stage).n)}</span>
   </div>
+  <div class="row" style="gap:6px;margin-bottom:8px">
+    <button class="b sm" data-act="newtask" data-lead="${esc(l.id)}">✅ مهمة</button>
+    <button class="b sm" data-act="newviewing" data-lead="${esc(l.id)}">📍 معاينة</button>
+    <button class="b sm" data-act="newdeal" data-lead="${esc(l.id)}">💰 حجز/تعاقد</button>
+  </div>
+  <label>قالب الواتساب</label>
+  <div class="row" style="gap:6px"><select id="lm_tpl" style="flex:1">${((S.settings&&S.settings.templates)||[]).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>
+  <button class="b sm" data-act="watpl" data-id="${esc(l.id)}">إرسال بالقالب</button></div>
   <label>المرحلة</label>
   <select id="lm_stage">${STAGES.map(s=>`<option value="${s.k}" ${l.stage===s.k?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
   <div class="row" style="gap:8px;margin-top:8px">
@@ -174,6 +190,8 @@ function leadModal(id){
   <label style="margin-top:8px">ملاحظة المكالمة (اختياري)</label><input id="lm_callnote" placeholder="مثال: طلب يبعت الأسعار">
   <h3>آخر المكالمات</h3>
   <div>${calls.length?calls.map(c=>{const u=userById(c.userId);return `<div class="kv"><div><b>${esc(c.outcome||'')}</b> <span class="mut" style="font-size:12px">${esc(u?u.name:'')}</span>${c.note?`<div class="mut" style="font-size:12px">${esc(c.note)}</div>`:''}</div><span class="mut" style="font-size:11px;white-space:nowrap">${fmtDT(c.at)}</span></div>`}).join(''):'<div class="mut" style="font-size:13px">مفيش مكالمات لسه.</div>'}</div>
+  <h3>سجل الليد</h3>
+  <div>${S.log.filter(x=>x.leadId===id).slice(0,15).map(x=>{const u=userById(x.userId);return `<div class="feed"><span class="t">${fmtDT(x.at)}</span><div style="flex:1">${esc(x.text)} <span class="mut" style="font-size:11px">${esc(u?u.name:'')}</span></div></div>`}).join('')||'<div class="mut" style="font-size:13px">مفيش سجل.</div>'}</div>
   <div class="row" style="margin-top:12px"><button class="b" data-act="closemodal">إغلاق</button></div>`);
 }
 
@@ -194,6 +212,7 @@ function userModal(id){
     </select></div>
   </div>
   <label>الموبايل</label><input id="um_phone" dir="ltr" value="${esc(u?u.phone:'')}">
+  <label>تارجت الشهر (قيمة مبيعات بالجنيه)</label><input id="um_target" type="number" inputmode="numeric" value="${u&&u.target?u.target:''}">
   <div class="row" style="margin-top:12px"><button class="b gold" data-act="saveuser" data-id="${esc(u?u.id:'')}">حفظ</button>
   ${u&&u.role!=='owner'?`<button class="b bad sm" data-act="deluser" data-id="${esc(u.id)}">${u.active===false?'تفعيل':'إيقاف'}</button>`:''}</div>`);
 }

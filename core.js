@@ -19,7 +19,7 @@ const STAGES=[
 ];
 const OUTCOMES=[['رد','✅ رد','answered'],['مردش','📵 مردش','noanswer'],['مشغول','⏳ مشغول',''],['مهتم','🔥 مهتم','interested'],['مش مهتم','❌ مش مهتم',''],['رقم غلط','⚠️ رقم غلط','']];
 const ROLES={owner:'مالك',leader:'تيم ليدر',broker:'بروكر'};
-const COLS=['users','leads','calls','log'];
+const COLS=['users','leads','calls','log','tasks','viewings','deals','units'];
 const stg=k=>STAGES.find(s=>s.k===k)||STAGES[STAGES.length-1];
 const stgByName=n=>{const t=String(n||'').trim().toLowerCase();const f=STAGES.find(s=>s.n.toLowerCase()===t);return f?f.k:'none'};
 
@@ -62,9 +62,17 @@ async function hashPass(pass,salt){
 }
 function randKey(n){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(n));for(let i=0;i<n;i++)s+=a[b[i]%a.length];return s}
 
+function defaultTemplates(){
+  return [
+    {id:'t1',name:'تفاصيل مشروع',text:'أهلاً {name}، معاك {me} من {company}. مشروع {project} فيه وحدات متاحة وأسعار كويسة — تحب أبعتلك التفاصيل؟'},
+    {id:'t2',name:'تحديد ميعاد',text:'أهلاً {name}، بتابع معاك بخصوص {project}. تحب نحدد ميعاد تشوف الوحدة على الطبيعة؟'},
+    {id:'t3',name:'تذكير ميعاد',text:'فاكر ميعادنا {when} في {place}. مستني تأكيدك يا {name}.'}
+  ];
+}
+
 /* ---------- store ---------- */
 function emptyState(name,id){
-  return {v:1,company:{id,name,createdAt:nowISO()},users:[],leads:[],calls:[],log:[],u:{},del:{}};
+  return {v:1,company:{id,name,createdAt:nowISO()},users:[],leads:[],calls:[],log:[],tasks:[],viewings:[],deals:[],units:[],settings:{templates:defaultTemplates()},u:{},del:{}};
 }
 async function sbGet(id){
   const r=await fetch(`${SB_URL}/rest/v1/${TB}?id=eq.${encodeURIComponent(id)}&select=payload,rev`,{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},cache:'no-store'});
